@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-title" content="Canvas Sizer">
+<title>CANVAS SIZER</title>
+<style>
+  :root, body[data-theme="dark"] {
+    --bg:#1A1A1A; --card:#252525; --border:#333333; --text:#E8E5DF; --label:#B8B3AB; --sub:#CFCAC2;
+    --accbg:#E8E5DF; --accfg:#1A1A1A; --btn:#2E2E2E; --err:#D4845A; --org:#E8742A; --dash:#8A857E; --dim:#8A857E;
+  }
+  body[data-theme="light"] {
+    --bg:#E8E5DF; --card:#FFFFFF; --border:#D0CCC4; --text:#1A1A1A; --label:#4A4742; --sub:#3A3835;
+    --accbg:#1A1A1A; --accfg:#FFFFFF; --btn:#FFFFFF; --err:#8A431F; --org:#D4601F; --dash:#6B665F; --dim:#6B665F;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); color: var(--text); font-family: Georgia, serif; -webkit-text-size-adjust: 100%; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 40px) env(safe-area-inset-left); }
+  #app { max-width: 520px; margin: 0 auto; min-height: 100vh; }
+  .top { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--card); }
+  .top b { font: 700 12px Helvetica, Arial, sans-serif; letter-spacing: .18em; white-space: nowrap; margin-right: auto; }
+  .top button.ic { background: none; border: 0; color: var(--text); padding: 6px; flex: none; }
+  .tb { font: 700 10px Helvetica, Arial, sans-serif; letter-spacing: .1em; white-space: nowrap; background: var(--btn); color: var(--text);
+        border: 1px solid var(--border); border-radius: 0; padding: 7px 9px; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  .tb.on, .b.on { background: var(--accbg); color: var(--accfg); border-color: var(--accbg); }
+  .tabs { display: flex; gap: 6px; padding: 10px 12px 0; }
+  .tabs .tb { flex: 1; padding: 11px 6px; font-size: 11px; }
+  .pad { padding: 0 12px 12px; }
+  .lbl { font: 700 11px Helvetica, Arial, sans-serif; letter-spacing: .14em; color: var(--label); margin: 14px 0 6px; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; min-width: 0; }
+  .b { display: block; width: 100%; background: var(--btn); color: var(--text); border: 1px solid var(--border); border-radius: 0;
+       font: 700 12px Helvetica, Arial, sans-serif; letter-spacing: .08em; padding: 13px 6px; text-align: center; cursor: pointer;
+       -webkit-appearance: none; appearance: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .b.acc { background: var(--accbg); color: var(--accfg); border-color: var(--accbg); }
+  .field { background: var(--btn); border: 1px solid var(--border); padding: 11px 10px; width: 100%; color: var(--text);
+           font: 16px "Courier New", monospace; border-radius: 0; -webkit-appearance: none; appearance: none; }
+  .field:focus { outline: none; border-color: var(--text); }
+  .card { background: var(--card); border: 1px solid var(--border); padding: 4px 12px 12px; margin-top: 12px; }
+  .rule { height: 1px; background: var(--border); margin: 14px 0 0; }
+  .res { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 10px; }
+  .res span:first-child { font: 12px Helvetica, Arial, sans-serif; letter-spacing: .04em; }
+  .res span:last-child { font: 15px "Courier New", monospace; text-align: right; }
+  .res.sq span:last-child { color: var(--org); }
+  #draw { display: block; width: 100%; height: auto; margin-top: 12px; background: var(--card); border: 1px solid var(--border); }
+  #draw text { font-family: "Courier New", monospace; }
+  .hide { display: none !important; }
+  .note { font: 12px Helvetica, Arial, sans-serif; color: var(--label); margin-top: 12px; line-height: 1.4; }
+  .msg { font: 12px "Courier New", monospace; color: var(--err); margin-top: 10px; min-height: 16px; }
+  .keys { font: 11px Helvetica, Arial, sans-serif; color: var(--label); margin-top: 14px; letter-spacing: .04em; }
+</style>
+</head>
+<body data-theme="dark">
+<div id="app">
+  <div class="top">
+    <b>CANVAS SIZER</b>
+    <button class="tb" id="setBtn">SETTINGS</button>
+    <button class="ic" id="themeBtn" aria-label="Light or dark">
+      <svg width="18" height="18" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.5 A6.5 6.5 0 0 1 8 14.5 Z" fill="currentColor"/></svg>
+    </button>
+  </div>
+
+  <div id="main">
+    <div class="tabs">
+      <button class="tb" id="tabSize">SIZE</button>
+      <button class="tb" id="tabMax">MAX PICTURE</button>
+    </div>
+    <div class="pad">
+      <div class="lbl">UNITS</div>
+      <div class="row">
+        <button class="b" id="uMM">MM</button>
+        <button class="b" id="uIN">IN</button>
+      </div>
+      <div class="row">
+        <div><div class="lbl" id="l1">PICTURE WIDTH</div><input class="field" id="f1" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div><div class="lbl" id="l2">PICTURE HEIGHT</div><input class="field" id="f2" type="text" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <div class="row">
+        <div><div class="lbl">STRETCHER WRAP</div><input class="field" id="fw" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div><div class="lbl">STAPLE OVERRUN</div><input class="field" id="fo" type="text" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <div class="card">
+        <div class="lbl" style="margin-top:8px">RESULT</div>
+        <div class="res"><span id="n0">OVERALL CANVAS</span><span id="r0">---</span></div>
+        <div class="res sq"><span>SQUARING X / Y</span><span id="r1">---</span></div>
+        <div class="res"><span>PICTURE DIAGONAL</span><span id="r2">---</span></div>
+        <button class="b acc" id="copyBtn" style="margin-top:14px">COPY RESULT</button>
+      </div>
+      <svg id="draw" viewBox="0 0 310 360" role="img" aria-label="Scaled drawing of canvas, wrap line and picture"></svg>
+      <div class="note">X and Y are the distance from the visible picture corner to the canvas edge (wrap + overrun). Measure in from each canvas corner by X and Y to find the front corners.</div>
+    </div>
+  </div>
+
+  <div id="settings" class="hide">
+    <div class="pad">
+      <div class="lbl">START UNIT</div>
+      <div class="row">
+        <button class="b" id="sMM">MM</button>
+        <button class="b" id="sIN">IN</button>
+      </div>
+      <div class="lbl" style="margin-top:20px">INCHES</div>
+      <div class="row">
+        <div><div class="lbl" style="margin-top:0">STRETCHER WRAP</div><input class="field" id="s_in_wrap" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div><div class="lbl" style="margin-top:0">STAPLE OVERRUN</div><input class="field" id="s_in_over" type="text" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <div class="lbl" style="margin-top:20px">MILLIMETERS</div>
+      <div class="row">
+        <div><div class="lbl" style="margin-top:0">STRETCHER WRAP</div><input class="field" id="s_mm_wrap" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div><div class="lbl" style="margin-top:0">STAPLE OVERRUN</div><input class="field" id="s_mm_over" type="text" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <div class="row" style="margin-top:20px">
+        <button class="b acc" id="sSave">SAVE</button>
+        <button class="b" id="sCancel">CANCEL</button>
+        <button class="b" id="sFactory">FACTORY</button>
+      </div>
+      <div class="msg" id="sMsg"></div>
+      <div class="note">Saved in this browser on this device only. Applied to wrap and overrun for the selected unit.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var FACTORY = { unit: 'IN', in_wrap: 2.0, in_over: 1.5, mm_wrap: 50.0, mm_over: 35.0 };
+  var SKEY = 'cs_settings', TKEY = 'cs_theme';
+  var $ = function (id) { return document.getElementById(id); };
+  var S = {};
+  var unit, view = 'size', dark = true, current = null;
+
+  function lsGet(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+  function loadSettings() {
+    var s = {}, k;
+    for (k in FACTORY) s[k] = FACTORY[k];
+    var d = lsGet(SKEY);
+    if (d) {
+      ['in_wrap', 'in_over', 'mm_wrap', 'mm_over'].forEach(function (key) {
+        if (typeof d[key] === 'number' && d[key] >= 0) s[key] = d[key];
+      });
+      if (d.unit === 'IN' || d.unit === 'MM') s.unit = d.unit;
+    }
+    return s;
+  }
+
+  function parse(t) {
+    t = String(t).trim().replace(',', '.');
+    if (!t) return null;
+    var v = Number(t);
+    if (!isFinite(v) || v < 0) return null;
+    return v;
+  }
+  function fmt(v, u) { return v.toFixed(u === 'IN' ? 2 : 1); }
+
+  var vals = { size: ['24', '30'], max: ['40', '50'] };
+  var valsMM = { size: ['600', '750'], max: ['1000', '1250'] };
+
+  function readFields() {
+    vals[view] = [$('f1').value, $('f2').value];
+  }
+  function showFields() {
+    $('f1').value = vals[view][0];
+    $('f2').value = vals[view][1];
+    var size = (view === 'size');
+    $('l1').textContent = size ? 'PICTURE WIDTH' : 'CANVAS WIDTH';
+    $('l2').textContent = size ? 'PICTURE HEIGHT' : 'CANVAS HEIGHT';
+    $('n0').textContent = size ? 'OVERALL CANVAS' : 'MAX PICTURE';
+    $('tabSize').className = 'tb' + (size ? ' on' : '');
+    $('tabMax').className = 'tb' + (size ? '' : ' on');
+    $('uMM').className = 'b' + (unit === 'MM' ? ' on' : '');
+    $('uIN').className = 'b' + (unit === 'IN' ? ' on' : '');
+  }
+
+  function setDefaults() {
+    var key = unit === 'IN' ? 'in' : 'mm';
+    $('fw').value = fmt(S[key + '_wrap'], unit);
+    $('fo').value = fmt(S[key + '_over'], unit);
+  }
+
+  function switchUnit(nu) {
+    if (nu === unit) return;
+    readFields();
+    var old = unit;
+    var f = nu === 'MM' ? 25.4 : 1 / 25.4;
+    ['size', 'max'].forEach(function (m) {
+      for (var i = 0; i < 2; i++) {
+        var v = parse(vals[m][i]);
+        if (v !== null) vals[m][i] = fmt(v * f, nu);
+      }
+    });
+    var ok = old === 'IN' ? 'in' : 'mm', nk = nu === 'IN' ? 'in' : 'mm';
+    [['fw', '_wrap'], ['fo', '_over']].forEach(function (p) {
+      var el = $(p[0]), v = parse(el.value);
+      if (v === null) return;
+      if (Math.abs(v - S[ok + p[1]]) < 1e-9) el.value = fmt(S[nk + p[1]], nu);
+      else el.value = fmt(v * f, nu);
+    });
+    unit = nu;
+    showFields();
+    update();
+  }
+
+  function compute(a, b, wrap, over) {
+    var inset = wrap + over, pw, ph, cw, ch;
+    if (view === 'size') {
+      pw = a; ph = b;
+      if (pw <= 0 || ph <= 0) return null;
+      cw = pw + 2 * inset; ch = ph + 2 * inset;
+    } else {
+      cw = a; ch = b; pw = cw - 2 * inset; ph = ch - 2 * inset;
+      if (pw <= 0 || ph <= 0) return 'small';
+    }
+    return { pw: pw, ph: ph, cw: cw, ch: ch, inset: inset, wrap: wrap, over: over, diag: Math.sqrt(pw * pw + ph * ph) };
+  }
+
+  function update() {
+    var a = parse($('f1').value), b = parse($('f2').value), w = parse($('fw').value), o = parse($('fo').value);
+    current = (a === null || b === null || w === null || o === null) ? null : compute(a, b, w, o);
+    var r = current, u = unit;
+    $('copyBtn').textContent = 'COPY RESULT';
+    if (r && r !== 'small') {
+      var t0 = view === 'size' ? fmt(r.cw, u) + ' x ' + fmt(r.ch, u) : fmt(r.pw, u) + ' x ' + fmt(r.ph, u);
+      $('r0').textContent = t0 + ' ' + u;
+      $('r1').textContent = fmt(r.inset, u) + ' / ' + fmt(r.inset, u) + ' ' + u;
+      $('r2').textContent = fmt(r.diag, u) + ' ' + u;
+    } else {
+      $('r0').textContent = r === 'small' ? 'TOO SMALL' : '---';
+      $('r1').textContent = '---';
+      $('r2').textContent = '---';
+    }
+    draw();
+  }
+
+  function el(tag, attrs, text) {
+    var e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function draw() {
+    var svg = $('draw');
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var r = current;
+    var cs = getComputedStyle(document.body);
+    var cText = cs.getPropertyValue('--text').trim(), cBtn = cs.getPropertyValue('--btn').trim();
+    var cOrg = cs.getPropertyValue('--org').trim(), cDash = cs.getPropertyValue('--dash').trim();
+    var cDim = cs.getPropertyValue('--dim').trim(), cLab = cs.getPropertyValue('--label').trim();
+    var cErr = cs.getPropertyValue('--err').trim();
+    if (!r || r === 'small') {
+      svg.appendChild(el('text', { x: 155, y: 150, 'text-anchor': 'middle', fill: cErr, 'font-size': 12 },
+        r === 'small' ? 'CANVAS TOO SMALL FOR WRAP + OVERRUN' : 'ENTER NUMBERS'));
+      return;
+    }
+    var rx0 = 55, ry0 = 18, rw = 200, rh = 254;
+    var sc = Math.min(rw / r.cw, rh / r.ch);
+    var ow = r.cw * sc, oh = r.ch * sc;
+    var ox = rx0 + (rw - ow) / 2, oy = ry0 + (rh - oh) / 2;
+    var ins = r.inset * sc, ovr = r.over * sc;
+    svg.appendChild(el('rect', { x: ox, y: oy, width: ow, height: oh, fill: 'none', stroke: cText, 'stroke-width': 1.5 }));
+    svg.appendChild(el('rect', { x: ox + ovr, y: oy + ovr, width: ow - 2 * ovr, height: oh - 2 * ovr, fill: 'none', stroke: cDash, 'stroke-dasharray': '5 4' }));
+    svg.appendChild(el('rect', { x: ox + ins, y: oy + ins, width: ow - 2 * ins, height: oh - 2 * ins, fill: cBtn, stroke: cOrg, 'stroke-width': 1.5 }));
+    var px2 = ox + ow - ins, py2 = oy + oh - ins;
+    svg.appendChild(el('line', { x1: px2, y1: py2, x2: ox + ow, y2: py2, stroke: cOrg }));
+    svg.appendChild(el('line', { x1: px2, y1: py2, x2: px2, y2: oy + oh, stroke: cOrg }));
+    svg.appendChild(el('line', { x1: px2 - 5, y1: py2 - 5, x2: px2 + 5, y2: py2 + 5, stroke: cOrg }));
+    svg.appendChild(el('line', { x1: px2 - 5, y1: py2 + 5, x2: px2 + 5, y2: py2 - 5, stroke: cOrg }));
+    svg.appendChild(el('text', { x: (px2 + ox + ow) / 2, y: py2 - 5, 'text-anchor': 'middle', fill: cOrg, 'font-size': 11 }, 'Y'));
+    svg.appendChild(el('text', { x: px2 - 8, y: (py2 + oy + oh) / 2 + 4, 'text-anchor': 'middle', fill: cOrg, 'font-size': 11 }, 'X'));
+    var lx = ox - 8;
+    svg.appendChild(el('line', { x1: lx, y1: oy, x2: lx, y2: oy + oh, stroke: cDim }));
+    svg.appendChild(el('line', { x1: lx - 4, y1: oy, x2: lx + 4, y2: oy, stroke: cDim }));
+    svg.appendChild(el('line', { x1: lx - 4, y1: oy + oh, x2: lx + 4, y2: oy + oh, stroke: cDim }));
+    svg.appendChild(el('text', { x: lx - 4, y: oy + oh / 2 + 4, 'text-anchor': 'end', fill: cText, 'font-size': 11 }, fmt(r.ch, unit)));
+    var by = oy + oh + 10;
+    svg.appendChild(el('line', { x1: ox, y1: by, x2: ox + ow, y2: by, stroke: cDim }));
+    svg.appendChild(el('line', { x1: ox, y1: by - 4, x2: ox, y2: by + 4, stroke: cDim }));
+    svg.appendChild(el('line', { x1: ox + ow, y1: by - 4, x2: ox + ow, y2: by + 4, stroke: cDim }));
+    svg.appendChild(el('text', { x: ox + ow / 2, y: by + 17, 'text-anchor': 'middle', fill: cText, 'font-size': 11 }, fmt(r.cw, unit)));
+    var ly = 338, items = [[16, 'CANVAS', cText, null], [100, 'WRAP', cDash, '4 3'], [180, 'PICTURE', cOrg, null]];
+    items.forEach(function (it) {
+      var a = { x1: it[0], y1: ly, x2: it[0] + 16, y2: ly, stroke: it[2], 'stroke-width': 1.5 };
+      if (it[3]) a['stroke-dasharray'] = it[3];
+      svg.appendChild(el('line', a));
+      svg.appendChild(el('text', { x: it[0] + 22, y: ly + 4, fill: cLab, 'font-size': 11, 'font-family': 'Helvetica, Arial, sans-serif' }, it[1]));
+    });
+  }
+
+  function copyResult() {
+    var r = current;
+    if (!r || r === 'small') return;
+    var u = unit;
+    var txt = ['CANVAS SIZER (' + u + ')',
+      'Picture: ' + fmt(r.pw, u) + ' x ' + fmt(r.ph, u),
+      'Wrap: ' + fmt(r.wrap, u) + '  Overrun: ' + fmt(r.over, u),
+      'Overall canvas: ' + fmt(r.cw, u) + ' x ' + fmt(r.ch, u),
+      'Squaring X / Y (picture corner to canvas edge): ' + fmt(r.inset, u) + ' / ' + fmt(r.inset, u),
+      'Picture diagonal: ' + fmt(r.diag, u)].join('\n');
+    var done = function () { $('copyBtn').textContent = 'COPIED'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
+    } else { fallbackCopy(txt); done(); }
+  }
+  function fallbackCopy(txt) {
+    var t = document.createElement('textarea');
+    t.value = txt; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(t);
+  }
+
+  function setView(v) {
+    readFields();
+    view = v;
+    showFields();
+    update();
+  }
+
+  var startUnit = 'IN';
+  function openSettings() {
+    startUnit = S.unit;
+    $('s_in_wrap').value = fmt(S.in_wrap, 'IN');
+    $('s_in_over').value = fmt(S.in_over, 'IN');
+    $('s_mm_wrap').value = fmt(S.mm_wrap, 'MM');
+    $('s_mm_over').value = fmt(S.mm_over, 'MM');
+    $('sMsg').textContent = '';
+    markStart();
+    $('main').className = 'hide';
+    $('settings').className = '';
+  }
+  function markStart() {
+    $('sMM').className = 'b' + (startUnit === 'MM' ? ' on' : '');
+    $('sIN').className = 'b' + (startUnit === 'IN' ? ' on' : '');
+  }
+  function closeSettings() {
+    $('settings').className = 'hide';
+    $('main').className = '';
+    draw();
+  }
+  function saveSettings() {
+    var n = {}, bad = false;
+    ['in_wrap', 'in_over', 'mm_wrap', 'mm_over'].forEach(function (k) {
+      var v = parse($('s_' + k).value);
+      if (v === null) bad = true; else n[k] = v;
+    });
+    if (bad) { $('sMsg').textContent = 'ENTER VALID NUMBERS'; return; }
+    n.unit = startUnit;
+    if (!lsSet(SKEY, n)) { $('sMsg').textContent = 'COULD NOT SAVE IN THIS BROWSER'; return; }
+    S = n;
+    setDefaults();
+    closeSettings();
+    update();
+  }
+  function factory() {
+    startUnit = FACTORY.unit;
+    $('s_in_wrap').value = fmt(FACTORY.in_wrap, 'IN');
+    $('s_in_over').value = fmt(FACTORY.in_over, 'IN');
+    $('s_mm_wrap').value = fmt(FACTORY.mm_wrap, 'MM');
+    $('s_mm_over').value = fmt(FACTORY.mm_over, 'MM');
+    markStart();
+  }
+
+  function applyTheme() {
+    document.body.setAttribute('data-theme', dark ? 'dark' : 'light');
+    try { localStorage.setItem(TKEY, dark ? 'dark' : 'light'); } catch (e) {}
+    draw();
+  }
+
+  S = loadSettings();
+  unit = S.unit;
+  try { if (localStorage.getItem(TKEY) === 'light') dark = false; } catch (e) {}
+  if (unit === 'MM') vals = valsMM;
+  document.body.setAttribute('data-theme', dark ? 'dark' : 'light');
+  showFields();
+  setDefaults();
+
+  ['f1', 'f2', 'fw', 'fo'].forEach(function (id) { $(id).addEventListener('input', update); });
+  $('uMM').addEventListener('click', function () { switchUnit('MM'); });
+  $('uIN').addEventListener('click', function () { switchUnit('IN'); });
+  $('tabSize').addEventListener('click', function () { setView('size'); });
+  $('tabMax').addEventListener('click', function () { setView('max'); });
+  $('copyBtn').addEventListener('click', copyResult);
+  $('setBtn').addEventListener('click', openSettings);
+  $('themeBtn').addEventListener('click', function () { dark = !dark; applyTheme(); });
+  $('sMM').addEventListener('click', function () { startUnit = 'MM'; markStart(); });
+  $('sIN').addEventListener('click', function () { startUnit = 'IN'; markStart(); });
+  $('sSave').addEventListener('click', saveSettings);
+  $('sCancel').addEventListener('click', closeSettings);
+  $('sFactory').addEventListener('click', factory);
+  update();
+})();
+</script>
+</body>
+</html>
