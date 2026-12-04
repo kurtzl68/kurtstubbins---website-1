@@ -10,11 +10,11 @@
 <style>
   :root, body[data-theme="dark"] {
     --bg:#1A1A1A; --card:#252525; --border:#333333; --text:#E8E5DF; --label:#B8B3AB; --sub:#CFCAC2;
-    --accbg:#E8E5DF; --accfg:#1A1A1A; --btn:#2E2E2E; --err:#D4845A; --org:#E8742A; --dash:#8A857E; --dim:#8A857E;
+    --accbg:#E8E5DF; --accfg:#1A1A1A; --btn:#2E2E2E; --err:#D4845A; --org:#E8742A; --dash:#8A857E; --dim:#8A857E; --ok:#7DBF8E;
   }
   body[data-theme="light"] {
     --bg:#E8E5DF; --card:#FFFFFF; --border:#D0CCC4; --text:#1A1A1A; --label:#4A4742; --sub:#3A3835;
-    --accbg:#1A1A1A; --accfg:#FFFFFF; --btn:#FFFFFF; --err:#8A431F; --org:#D4601F; --dash:#6B665F; --dim:#6B665F;
+    --accbg:#1A1A1A; --accfg:#FFFFFF; --btn:#FFFFFF; --err:#8A431F; --org:#D4601F; --dash:#6B665F; --dim:#6B665F; --ok:#4A7C59;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { background: var(--bg); color: var(--text); font-family: Georgia, serif; -webkit-text-size-adjust: 100%; }
@@ -45,6 +45,8 @@
   .res span:first-child { font: 12px Helvetica, Arial, sans-serif; letter-spacing: .04em; }
   .res span:last-child { font: 15px "Courier New", monospace; text-align: right; }
   .res.sq span:last-child { color: var(--org); }
+  .res.gm span:last-child { color: var(--ok); }
+  .res.gm span:first-child { color: var(--ok); }
   #draw { display: block; width: 100%; height: auto; margin-top: 12px; background: var(--card); border: 1px solid var(--border); }
   #draw text { font-family: "Courier New", monospace; }
   .hide { display: none !important; }
@@ -74,6 +76,11 @@
         <button class="b" id="uMM">MM</button>
         <button class="b" id="uIN">IN</button>
       </div>
+      <div class="lbl">GOLDEN MEAN</div>
+      <div class="row">
+        <button class="b" id="gOn">ON</button>
+        <button class="b" id="gOff">OFF</button>
+      </div>
       <div class="row">
         <div><div class="lbl" id="l1">PICTURE WIDTH</div><input class="field" id="f1" type="text" inputmode="decimal" autocomplete="off"></div>
         <div><div class="lbl" id="l2">PICTURE HEIGHT</div><input class="field" id="f2" type="text" inputmode="decimal" autocomplete="off"></div>
@@ -87,6 +94,8 @@
         <div class="res"><span id="n0">OVERALL CANVAS</span><span id="r0">---</span></div>
         <div class="res sq"><span>SQUARING X / Y</span><span id="r1">---</span></div>
         <div class="res"><span>PICTURE DIAGONAL</span><span id="r2">---</span></div>
+        <div class="res gm" id="gmRow1"><span>GM1  BIG / SMALL</span><span id="r3">---</span></div>
+        <div class="res gm" id="gmRow2"><span>GM2  BIG / SMALL</span><span id="r4">---</span></div>
         <button class="b acc" id="copyBtn" style="margin-top:14px">COPY RESULT</button>
       </div>
       <svg id="draw" viewBox="0 0 310 360" role="img" aria-label="Scaled drawing of canvas, wrap line and picture"></svg>
@@ -129,7 +138,7 @@
   var SKEY = 'cs_settings', TKEY = 'cs_theme';
   var $ = function (id) { return document.getElementById(id); };
   var S = {};
-  var unit, view = 'size', dark = true, current = null;
+  var unit, view = 'size', dark = true, current = null, gm = true, PHI = (1 + Math.sqrt(5)) / 2;
 
   function lsGet(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
@@ -214,7 +223,8 @@
       cw = a; ch = b; pw = cw - 2 * inset; ph = ch - 2 * inset;
       if (pw <= 0 || ph <= 0) return 'small';
     }
-    return { pw: pw, ph: ph, cw: cw, ch: ch, inset: inset, wrap: wrap, over: over, diag: Math.sqrt(pw * pw + ph * ph) };
+    return { pw: pw, ph: ph, cw: cw, ch: ch, inset: inset, wrap: wrap, over: over, diag: Math.sqrt(pw * pw + ph * ph),
+      g1b: ph / PHI, g1s: ph - ph / PHI, g2b: (ph - ph / PHI) / PHI, g2s: (ph - ph / PHI) - (ph - ph / PHI) / PHI };
   }
 
   function update() {
@@ -227,11 +237,18 @@
       $('r0').textContent = t0 + ' ' + u;
       $('r1').textContent = fmt(r.inset, u) + ' / ' + fmt(r.inset, u) + ' ' + u;
       $('r2').textContent = fmt(r.diag, u) + ' ' + u;
+      $('r3').textContent = fmt(r.g1b, u) + ' / ' + fmt(r.g1s, u) + ' ' + u;
+      $('r4').textContent = fmt(r.g2b, u) + ' / ' + fmt(r.g2s, u) + ' ' + u;
     } else {
       $('r0').textContent = r === 'small' ? 'TOO SMALL' : '---';
       $('r1').textContent = '---';
       $('r2').textContent = '---';
+      $('r3').textContent = '---';
+      $('r4').textContent = '---';
     }
+    $('gmRow1').style.display = $('gmRow2').style.display = gm ? '' : 'none';
+    $('gOn').className = 'b' + (gm ? ' on' : '');
+    $('gOff').className = 'b' + (gm ? '' : ' on');
     draw();
   }
 
@@ -250,7 +267,7 @@
     var cText = cs.getPropertyValue('--text').trim(), cBtn = cs.getPropertyValue('--btn').trim();
     var cOrg = cs.getPropertyValue('--org').trim(), cDash = cs.getPropertyValue('--dash').trim();
     var cDim = cs.getPropertyValue('--dim').trim(), cLab = cs.getPropertyValue('--label').trim();
-    var cErr = cs.getPropertyValue('--err').trim();
+    var cErr = cs.getPropertyValue('--err').trim(), cOk = cs.getPropertyValue('--ok').trim();
     if (!r || r === 'small') {
       svg.appendChild(el('text', { x: 155, y: 150, 'text-anchor': 'middle', fill: cErr, 'font-size': 12 },
         r === 'small' ? 'CANVAS TOO SMALL FOR WRAP + OVERRUN' : 'ENTER NUMBERS'));
@@ -264,6 +281,18 @@
     svg.appendChild(el('rect', { x: ox, y: oy, width: ow, height: oh, fill: 'none', stroke: cText, 'stroke-width': 1.5 }));
     svg.appendChild(el('rect', { x: ox + ovr, y: oy + ovr, width: ow - 2 * ovr, height: oh - 2 * ovr, fill: 'none', stroke: cDash, 'stroke-dasharray': '5 4' }));
     svg.appendChild(el('rect', { x: ox + ins, y: oy + ins, width: ow - 2 * ins, height: oh - 2 * ins, fill: cBtn, stroke: cOrg, 'stroke-width': 1.5 }));
+    if (gm) {
+      var gt = oy + ins, gb = oy + oh - ins, gl = ox + ins, gr = ox + ow - ins;
+      var y1 = gt + r.g1b * sc, y2 = y1 + r.g2b * sc;
+      svg.appendChild(el('rect', { x: gl + 1, y: y1, width: gr - gl - 2, height: gb - y1 - 1, fill: cOk, 'fill-opacity': 0.18 }));
+      svg.appendChild(el('line', { x1: gl, y1: y1, x2: gr, y2: y1, stroke: cOk, 'stroke-width': 1.5 }));
+      svg.appendChild(el('line', { x1: gl, y1: y2, x2: gr, y2: y2, stroke: cOk, 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }));
+      svg.appendChild(el('text', { x: gl + 5, y: y1 - 4, fill: cOk, 'font-size': 10 }, 'GM1'));
+      svg.appendChild(el('text', { x: gl + 5, y: y2 - 4, fill: cOk, 'font-size': 10 }, 'GM2'));
+      [[gt, y1, r.g1b], [y1, y2, r.g2b], [y2, gb, r.g2s]].forEach(function (g) {
+        if (g[1] - g[0] > 12) svg.appendChild(el('text', { x: gr - 5, y: (g[0] + g[1]) / 2 + 4, 'text-anchor': 'end', fill: cOk, 'font-size': 11 }, fmt(g[2], unit)));
+      });
+    }
     var px2 = ox + ow - ins, py2 = oy + oh - ins;
     svg.appendChild(el('line', { x1: px2, y1: py2, x2: ox + ow, y2: py2, stroke: cOrg }));
     svg.appendChild(el('line', { x1: px2, y1: py2, x2: px2, y2: oy + oh, stroke: cOrg }));
@@ -282,6 +311,7 @@
     svg.appendChild(el('line', { x1: ox + ow, y1: by - 4, x2: ox + ow, y2: by + 4, stroke: cDim }));
     svg.appendChild(el('text', { x: ox + ow / 2, y: by + 17, 'text-anchor': 'middle', fill: cText, 'font-size': 11 }, fmt(r.cw, unit)));
     var ly = 338, items = [[16, 'CANVAS', cText, null], [100, 'WRAP', cDash, '4 3'], [180, 'PICTURE', cOrg, null]];
+    if (gm) items.push([262, 'GM', cOk, null]);
     items.forEach(function (it) {
       var a = { x1: it[0], y1: ly, x2: it[0] + 16, y2: ly, stroke: it[2], 'stroke-width': 1.5 };
       if (it[3]) a['stroke-dasharray'] = it[3];
@@ -299,7 +329,10 @@
       'Wrap: ' + fmt(r.wrap, u) + '  Overrun: ' + fmt(r.over, u),
       'Overall canvas: ' + fmt(r.cw, u) + ' x ' + fmt(r.ch, u),
       'Squaring X / Y (picture corner to canvas edge): ' + fmt(r.inset, u) + ' / ' + fmt(r.inset, u),
-      'Picture diagonal: ' + fmt(r.diag, u)].join('\n');
+      'Picture diagonal: ' + fmt(r.diag, u)];
+    if (gm) txt.push('Golden mean GM1 (big part from the top / small part): ' + fmt(r.g1b, u) + ' / ' + fmt(r.g1s, u),
+      'Golden mean GM2 (splits the GM1 small part, big part first): ' + fmt(r.g2b, u) + ' / ' + fmt(r.g2s, u));
+    txt = txt.join('\n');
     var done = function () { $('copyBtn').textContent = 'COPIED'; };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
@@ -379,6 +412,8 @@
   setDefaults();
 
   ['f1', 'f2', 'fw', 'fo'].forEach(function (id) { $(id).addEventListener('input', update); });
+  $('gOn').addEventListener('click', function () { gm = true; update(); });
+  $('gOff').addEventListener('click', function () { gm = false; update(); });
   $('uMM').addEventListener('click', function () { switchUnit('MM'); });
   $('uIN').addEventListener('click', function () { switchUnit('IN'); });
   $('tabSize').addEventListener('click', function () { setView('size'); });
