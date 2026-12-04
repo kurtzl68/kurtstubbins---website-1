@@ -4,8 +4,11 @@
 // Env vars: ACCESS_TEAM_DOMAIN (e.g. yourteam.cloudflareaccess.com), ACCESS_AUD (Access app AUD tag;
 // several tags may be listed separated by commas).
 // ALLOW_NO_AUTH=1 disables the check (local testing only; never set it in production).
+// OWNER_EMAIL: the owner keeps the original storage paths. Any other signed-in email gets its own
+// private area (u/<hash>/...) and may use GUEST_APPS only.
 
 const APPS = ['futurelog', 'boxscout'];
+const GUEST_APPS = ['boxscout'];
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const HASH_RE = /^[a-f0-9]{32}$/;
 const TRASH_DAYS = 30;
@@ -40,7 +43,7 @@ async function getCerts(team) {
 }
 
 async function authorized(request, env) {
-  if (env.ALLOW_NO_AUTH === '1') return true;
+  if (env.ALLOW_NO_AUTH === '1') return { open: true, email: '' };
   if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null; // not configured
   const tok = request.headers.get('Cf-Access-Jwt-Assertion');
   if (!tok) return false;
@@ -62,10 +65,16 @@ async function authorized(request, env) {
     const want = String(env.ACCESS_AUD).split(',').map(function (x) { return x.trim(); });
     if (!aud.some(function (a) { return want.indexOf(a) >= 0; })) return false;
     if (payload.iss !== 'https://' + env.ACCESS_TEAM_DOMAIN) return false;
-    return true;
+    return { open: false, email: String(payload.email || '').trim().toLowerCase() };
   } catch (e) {
     return false;
   }
+}
+
+async function userArea(email) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email));
+  const hex = Array.from(new Uint8Array(d)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  return 'u/' + hex.slice(0, 24) + '/';
 }
 
 function projKey(app, id) { return app + '/projects/' + id + '.json'; }
@@ -116,8 +125,21 @@ export async function handleApi(request, env) {
   const method = request.method;
 
   if (seg[0] === 'ping') return json({ ok: true });
-  const app = seg[0];
-  if (APPS.indexOf(app) < 0) return json({ error: 'not found' }, 404);
+  const appName = seg[0];
+  if (APPS.indexOf(appName) < 0) return json({ error: 'not found' }, 404);
+
+  // Whose data is this? The owner keeps the original paths; everyone else gets a private area.
+  let area = '';
+  if (!auth.open) {
+    const owner = String(env.OWNER_EMAIL || '').trim().toLowerCase();
+    if (!owner) return json({ error: 'owner not configured' }, 503);
+    if (!auth.email) return json({ error: 'no identity' }, 403);
+    if (auth.email !== owner) {
+      if (GUEST_APPS.indexOf(appName) < 0) return json({ error: 'forbidden' }, 403);
+      area = await userArea(auth.email);
+    }
+  }
+  const app = area + appName; // key prefix used by every storage call below
 
   // GET /api/{app}/projects
   if (seg[1] === 'projects' && method === 'GET') {
