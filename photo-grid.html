@@ -750,7 +750,7 @@ cv.addEventListener('pointerdown', function (e) {
     Object.keys(touches).forEach(function (k) { if (Date.now() - touches[k].t > 3000) delete touches[k]; });   /* a finger whose release was lost */
     touches[e.pointerId] = { x: pt0.x, y: pt0.y, t: Date.now() };
     gest.max = Math.max(gest.max, touchCount());
-    if (touchCount() >= 2) { var dd = S.drag; dragRestore(dd); S.press = null; S.drag = null; closePop(); invalidate(); return; }
+    if (touchCount() >= 2) { var dd = S.drag; clearTimeout(S.lpTimer); S.lpTimer = 0; dragRestore(dd); S.press = null; S.drag = null; closePop(); invalidate(); return; }
   }
   if (S.busy) return;
   if (S.full) {
@@ -761,7 +761,17 @@ cv.addEventListener('pointerdown', function (e) {
   if (e.button !== undefined && e.button > 0) return;
   try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
   var p = pt(e);
-  S.press = { x: p.x, y: p.y, k: hitTile(p), moved: false, pid: e.pointerId };
+  S.press = { x: p.x, y: p.y, k: hitTile(p), moved: false, pid: e.pointerId, lp: false };
+  clearTimeout(S.lpTimer); S.lpTimer = 0;
+  if (S.press.k >= 0) {                               /* hold a tile for half a second: its menu opens */
+    var pr0 = S.press;
+    S.lpTimer = setTimeout(function () {
+      S.lpTimer = 0;
+      if (S.press !== pr0 || pr0.moved || S.drag || S.busy || S.stretch || S.picking || S.full) return;
+      pr0.lp = true; S.lastTapId = null; S.lastToggled = false;
+      openPop(S.slots[pr0.k]); invalidate();
+    }, 500);
+  }
 });
 cv.addEventListener('pointermove', function (e) {
   var tp = touches[e.pointerId];
@@ -770,7 +780,7 @@ cv.addEventListener('pointermove', function (e) {
   var p = pt(e);
   if (!pr.moved) {
     if (Math.abs(p.x - pr.x) + Math.abs(p.y - pr.y) < 8) return;
-    pr.moved = true;
+    pr.moved = true; clearTimeout(S.lpTimer); S.lpTimer = 0;
     if (pr.k >= 0) {
       var id = S.slots[pr.k];
       closePop();
@@ -824,8 +834,10 @@ function groupPlan(d) {
 function endPress(e) {
   if (touches[e.pointerId]) { delete touches[e.pointerId]; if (!touchCount()) fingerGesture(); }
   var pr = S.press; if (!pr || pr.pid !== e.pointerId) return;
+  clearTimeout(S.lpTimer); S.lpTimer = 0;
   S.press = null;
   var d = S.drag; S.drag = null;
+  if (pr.lp) return;                                   /* the release after a long press is not a tap */
   if (!pr.moved) { tap(pr); return; }
   if (!d) return;
   if (d.mode === 'box') {
@@ -858,25 +870,22 @@ function endPress(e) {
 cv.addEventListener('pointerup', endPress);
 cv.addEventListener('pointercancel', function (e) {
   if (touches[e.pointerId]) { delete touches[e.pointerId]; if (!touchCount()) { gest.max = 0; gest.moved = false; } }
+  clearTimeout(S.lpTimer); S.lpTimer = 0;
   dragRestore(S.drag); S.press = null; S.drag = null; L = computeView(); invalidate();
 });
+cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
 function tap(pr) {
   if (count() === 0) { $('file').click(); return; }
   var now = Date.now(), tid = pr.k >= 0 ? S.slots[pr.k] : null;
-  var dbl = tid !== null && S.lastTapId === tid && now - S.lastTapAt < 500;
   var hadPop = S.popId !== null;
   S.lastTapAt = now; S.lastTapId = tid;
-  if (dbl) {                                          /* double-tap: open the menu, selection as it was before the first tap */
-    if (S.lastToggled) { if (S.sel.has(tid)) S.sel.delete(tid); else S.sel.add(tid); }
-    S.lastTapId = null; S.lastToggled = false; openPop(tid); invalidate(); return;
-  }
   S.lastToggled = false;
   if (hadPop) { closePop(); invalidate(); return; }   /* menu open: a tap only closes it */
   if (tid !== null) {
     if (S.sel.has(tid)) S.sel.delete(tid); else S.sel.add(tid);
     S.lastToggled = true;
-    status(S.sel.size + ' selected - drag one to move the group. Double-tap a tile for its menu.');
+    status(S.sel.size + ' selected - drag one to move the group. Hold a tile for its menu.');
   } else { S.sel.clear(); status('Selection cleared.'); }
   invalidate();
 }
