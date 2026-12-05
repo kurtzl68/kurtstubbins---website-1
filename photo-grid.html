@@ -60,8 +60,10 @@
   body.phone #pop .ph { display: none; }
   #exp, #sheet { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 20; background: rgba(0,0,0,.62); display: flex; align-items: center; justify-content: center; padding: 18px; }
   #sheet { align-items: flex-end; padding: 0; }
-  #shufopt { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 20; background: rgba(0,0,0,.62); display: flex; align-items: center; justify-content: center; padding: 18px; }
-  #shufopt .card { max-width: 360px; }
+  #shufopt, #shset { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 20; background: rgba(0,0,0,.62); display: flex; align-items: center; justify-content: center; padding: 18px; }
+  #shufopt .card, #shset .card { max-width: 360px; }
+  .b.ico { padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; -webkit-touch-callout: none; }
+  .b.ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
   #shufopt label { display: flex; align-items: center; gap: 12px; min-height: 44px; font: 700 12px Helvetica, Arial, sans-serif; letter-spacing: .12em; }
   #shufopt input[type=checkbox] { width: 26px; height: 26px; margin: 0; accent-color: var(--text); }
   #bShuffle { -webkit-touch-callout: none; }
@@ -101,7 +103,8 @@
     <button class="b pad-only" data-cmd="full">FULL SCREEN</button>
     <button class="b pad-only" data-cmd="fit">FIT GRID</button>
     <button class="b pad-only" data-cmd="grid" id="bGrid">GRID: ON</button>
-    <button class="b pri" data-cmd="export">EXPORT<span class="lg">&nbsp;PNG</span></button>
+    <button class="b pri" data-cmd="export">EXPORT<span class="lg" id="expLbl">&nbsp;JPG</span></button>
+    <button class="b ico" data-cmd="shareq" id="bShare" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10H6.5v10.5h11V10H16"/><path d="M12 15.5V3.5"/><path d="M8.2 7.2L12 3.5l3.8 3.7"/></svg></button>
     <button class="b pad-only" data-cmd="clear" id="bClear">CLEAR</button>
     <button class="b pho" data-cmd="more">MORE</button>
   </div>
@@ -141,6 +144,14 @@
   <label><input type="checkbox" id="optMir"> RANDOM MIRROR</label>
   <div class="mono">Tap SHUFFLE to apply. Hold SHUFFLE to open this.</div>
   <div class="row"><button class="b" data-cmd="shufclose">CLOSE</button></div>
+</div></div>
+
+<div id="shset" hidden><div class="card">
+  <div class="title" style="margin-bottom:2px">SHARE SETTINGS</div>
+  <div class="row"><span class="lbl">NAME</span><input class="nm" id="shname" type="text" placeholder="PhotoGrid" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+  <div class="row"><span class="lbl">FORMAT</span><button class="b on" id="shJpg" data-cmd="shf-jpg">JPEG</button><button class="b" id="shPng" data-cmd="shf-png">PNG</button></div>
+  <div class="mono">Left blank, the name is PhotoGrid. Files are numbered automatically: PhotoGrid_001. Hold the share icon to change these.</div>
+  <div class="row"><button class="b pri" data-cmd="shsave">SAVE</button><button class="b" data-cmd="shcancel">CANCEL</button></div>
 </div></div>
 
 <div id="sheet" hidden><div class="card">
@@ -183,7 +194,7 @@ var S = {
   drag: null, press: null, lastTap: 0, lastTapAt: 0, lastTapId: null, lastToggled: false,
   bgCustom: null, picking: false, pickDown: null, stretch: null, sdrag: null     /* custom background color (#rrggbb) - never saved, every launch starts on the theme */
 };
-var L = null, dpr = 1, cssW = 0, cssH = 0, dirty = false, clearTimer = 0, expBlob = null, expUrl = '', expCanvas = null, expFmt = 'png', expDims = null;
+var L = null, dpr = 1, cssW = 0, cssH = 0, dirty = false, clearTimer = 0, expBlob = null, expUrl = '', expCanvas = null, expFmt = 'jpg', expDims = null;
 
 /* --------------------------------------------------------- pure layout logic */
 function median(a) {
@@ -1072,6 +1083,25 @@ document.addEventListener('fullscreenchange', function () { resetTouches(); if (
 document.addEventListener('webkitfullscreenchange', function () { resetTouches(); if (S.full && !document.webkitFullscreenElement && !document.fullscreenElement) exitFull(); });
 
 /* ------------------------------------------------------------------ export */
+/* share settings: NAME and FORMAT, asked once on the first tap of the share icon */
+var shTmpFmt = 'jpg', shPending = false;
+function shSet() { try { return localStorage.getItem('pg-sh-set') === '1'; } catch (e) { return false; } }
+function shName() { try { return localStorage.getItem('pg-sh-name') || ''; } catch (e) { return ''; } }
+function shFmt() { try { return localStorage.getItem('pg-sh-fmt') === 'png' ? 'png' : 'jpg'; } catch (e) { return 'jpg'; } }
+function updLbl() { $('expLbl').textContent = '\u00a0' + (shFmt() === 'png' ? 'PNG' : 'JPG'); }
+function shShowFmt() { $('shJpg').className = 'b' + (shTmpFmt === 'jpg' ? ' on' : ''); $('shPng').className = 'b' + (shTmpFmt === 'png' ? ' on' : ''); }
+function openShSet(pending) { shPending = !!pending; $('shname').value = shName(); shTmpFmt = shFmt(); shShowFmt(); $('shset').hidden = false; }
+function saveShSet() {
+  try { localStorage.setItem('pg-sh-name', ($('shname').value || '').replace(/[^A-Za-z0-9._ -]/g, '').trim()); localStorage.setItem('pg-sh-fmt', shTmpFmt); localStorage.setItem('pg-sh-set', '1'); } catch (e) { /* ignore */ }
+  $('shset').hidden = true; updLbl(); $('expname').value = shName() || 'PhotoGrid'; syncNum();
+  if (shPending) { shPending = false; quickShare(); } else status('Share settings saved.');
+}
+function quickShare() {
+  if (S.busy) return;
+  if (!count()) { status('Add photos first.', true); return; }
+  if (!shSet()) { openShSet(true); return; }
+  doExport({ quick: true });
+}
 function nameBase() { return ($('expname').value || 'PhotoGrid').replace(/[^A-Za-z0-9._ -]/g, '').trim() || 'PhotoGrid'; }
 function storedNext(base) {
   try { return (parseInt(localStorage.getItem('pg-count-' + base), 10) || 0) + 1; } catch (e) { return 1; }
@@ -1090,10 +1120,13 @@ function bumpCounter(f) {
 $('expname').addEventListener('input', syncNum);
 $('expnum').addEventListener('input', showNext);
 
-async function doExport() {
+async function doExport(o) {
   if (S.busy) return;
   if (!count()) { status('Add photos first.', true); return; }
   S.busy = true; closePop();
+  var quick = !!(o && o.quick);
+  expFmt = shFmt();                                  /* every export starts at the saved format (JPEG until set) */
+  if (quick) $('expname').value = shName() || 'PhotoGrid';
   try {
     var sizes = S.slots.map(function (id) { return id === null ? null : effSize(S.reg[id]); });
     var gm = gridMetrics(sizes, S.cols, S.rows), tw = sum(gm.colW), th = sum(gm.rowH);
@@ -1121,8 +1154,12 @@ async function doExport() {
     expCanvas = out; expDims = { w: outW, h: outH, sc: sc };      /* kept until the sheet is closed so the format can be switched */
     await encodeExport();
     $('expShare').hidden = false;
-    syncNum(); $('exp').hidden = false;
-    status('Export ready.');
+    syncNum();
+    if (quick) {                                      /* straight to the share sheet; if iOS refuses, fall back to the export sheet */
+      var r = await shareExport(true);
+      if (r === 'fail') { $('exp').hidden = false; status('iOS did not open the share sheet - press SHARE / SAVE.', true); }
+      else closeExport();
+    } else { $('exp').hidden = false; status('Export ready.'); }
     window.__pgLast = { w: outW, h: outH, scale: sc, pad: pad * sc, dark: dark(), blob: expBlob };
   } catch (err) { status('Export failed: ' + (err && err.message ? err.message : err), true); }
   S.busy = false;
@@ -1150,17 +1187,22 @@ function closeExport() {
   if (expCanvas) { release(expCanvas); expCanvas = null; }
   if (expUrl) { URL.revokeObjectURL(expUrl); expUrl = ''; } expBlob = null; $('expimg').removeAttribute('src');
 }
-async function shareExport() {
-  if (!expBlob) return;
+async function shareExport(quick) {
+  if (!expBlob) return 'none';
   var mime = expFmt === 'jpg' ? 'image/jpeg' : 'image/png';
   var f = fileName(), file = new File([expBlob], f.name, { type: mime });
   bumpCounter(f);                                   /* the number is used when SHARE / SAVE is pressed, whatever iOS reports back */
   if (!(navigator.canShare && navigator.canShare({ files: [file] }))) {   /* no share sheet in this browser: plain file save */
     var a = document.createElement('a'); a.href = expUrl; a.download = f.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    status('Saved as ' + f.name + '.'); return;
+    status('Saved as ' + f.name + '.'); return 'saved';
   }
-  try { await navigator.share({ files: [file] }); status('Shared as ' + f.name + '.'); }
-  catch (e) { if (!e || e.name !== 'AbortError') status('Sharing did not work - press and hold the picture and choose Save to Photos.', true); }
+  try { await navigator.share({ files: [file] }); status('Shared as ' + f.name + '.'); return 'ok'; }
+  catch (e) {
+    if (e && e.name === 'AbortError') return 'abort';
+    if (quick) { try { localStorage.setItem('pg-count-' + f.base, String(f.n - 1)); } catch (x) { /* ignore */ } $('expnum').value = String(f.n); showNext(); }   /* the number was not used */
+    else status('Sharing did not work - press and hold the picture and choose Save to Photos.', true);
+    return 'fail';
+  }
 }
 async function copyExport() {
   if (!expCanvas) return;
@@ -1173,18 +1215,21 @@ async function copyExport() {
 }
 
 /* ------------------------------------------------------------------ wiring */
-var lpTimer = 0, lpFired = false, lpAt = 0;                    /* hold SHUFFLE for half a second to open its options */
+var lpTimer = 0, lpFired = false, lpAt = 0;                    /* hold SHUFFLE (options) or the share icon (settings) for half a second */
 (function () {
-  var bs = $('bShuffle');
   function cancel() { clearTimeout(lpTimer); lpTimer = 0; }
-  bs.addEventListener('pointerdown', function () { lpFired = false; cancel(); lpTimer = setTimeout(function () { lpTimer = 0; lpFired = true; lpAt = Date.now(); $('shufopt').hidden = false; }, 500); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { bs.addEventListener(ev, cancel); });
-  bs.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  $('shufopt').addEventListener('click', function (e) { if (e.target === $('shufopt') && Date.now() - lpAt > 700) $('shufopt').hidden = true; });   /* the finger that opened it is still lifting */
+  function hold(btn, panel, open) {
+    btn.addEventListener('pointerdown', function () { lpFired = false; cancel(); lpTimer = setTimeout(function () { lpTimer = 0; lpFired = true; lpAt = Date.now(); open(); }, 500); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { btn.addEventListener(ev, cancel); });
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    panel.addEventListener('click', function (e) { if (e.target === panel && Date.now() - lpAt > 700) panel.hidden = true; });   /* the finger that opened it is still lifting */
+  }
+  hold($('bShuffle'), $('shufopt'), function () { $('shufopt').hidden = false; });
+  hold($('bShare'), $('shset'), function () { openShSet(false); });
 })();
 document.addEventListener('click', function (e) {
   var b = e.target.closest ? e.target.closest('[data-cmd]') : null;
-  if (b && lpFired && b.getAttribute('data-cmd') === 'shuffle') { lpFired = false; return; }   /* the release after a long press is not a tap */
+  if (b && lpFired && (b.getAttribute('data-cmd') === 'shuffle' || b.getAttribute('data-cmd') === 'shareq')) { lpFired = false; return; }   /* the release after a long press is not a tap */
   if (b) {
     var c = b.getAttribute('data-cmd');
     if (c === 'add') $('file').click();
@@ -1207,6 +1252,11 @@ document.addEventListener('click', function (e) {
     else if (c === 'more') $('sheet').hidden = false;
     else if (c === 'shuffle') shuffleTiles();
     else if (c === 'shufclose') $('shufopt').hidden = true;
+    else if (c === 'shareq') quickShare();
+    else if (c === 'shsave') saveShSet();
+    else if (c === 'shcancel') { $('shset').hidden = true; shPending = false; }
+    else if (c === 'shf-jpg') { shTmpFmt = 'jpg'; shShowFmt(); }
+    else if (c === 'shf-png') { shTmpFmt = 'png'; shShowFmt(); }
     else if (c === 'closesheet') $('sheet').hidden = true;
     else if (c === 'expclose') closeExport();
     else if (c === 'share') shareExport();
@@ -1281,6 +1331,7 @@ if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe
 buildPad();
 if (PHONE) $('app').appendChild($('pop'));       /* phone: the tile menu sits under the grid, the grid shrinks above it */
 try { S.showGrid = localStorage.getItem('pg-grid') !== '0'; syncUi(); } catch (e) { /* ignore */ }
+updLbl(); if (shName()) { $('expname').value = shName(); syncNum(); }
 try { var th = localStorage.getItem('pg-theme'); if (th === 'light' || th === 'dark') setTheme(th); } catch (e) { /* ignore */ }
 syncUi(); resize();
 window.__pg = { normHex: normHex, S: S, view: function () { L = computeView(); return L; }, render: render, placeSbar: placeSbar, undo: function () { undo(); }, redo: function () { redo(); }, MAX_N: MAX_N };
