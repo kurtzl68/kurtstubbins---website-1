@@ -1239,6 +1239,8 @@ var lpTimer = 0, lpFired = false, lpAt = 0;                    /* hold SHUFFLE (
   hold($('bShuffle'), $('shufopt'), function () { $('shufopt').hidden = false; });
   hold($('bShare'), $('shset'), function () { openShSet(false); });
 })();
+$('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) $('sheet').hidden = true; });
+$('exp').addEventListener('click', function (e) { if (e.target === $('exp') && !S.busy) closeExport(); });   /* a tap outside the export card closes it, like CLOSE */   /* a tap on the dimmed area outside the MORE card closes it */
 document.addEventListener('click', function (e) {
   var b = e.target.closest ? e.target.closest('[data-cmd]') : null;
   if (b && lpFired && (b.getAttribute('data-cmd') === 'shuffle' || b.getAttribute('data-cmd') === 'shareq')) { lpFired = false; return; }   /* the release after a long press is not a tap */
