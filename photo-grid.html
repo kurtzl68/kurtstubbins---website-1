@@ -62,8 +62,9 @@
   #sheet { align-items: flex-end; padding: 0; }
   #shufopt, #shset { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 20; background: rgba(0,0,0,.62); display: flex; align-items: center; justify-content: center; padding: 18px; }
   #shufopt .card, #shset .card { max-width: 360px; }
+  .b.tbtn { width: 44px; padding: 0; font: 400 20px/1 Georgia, serif; letter-spacing: 0; }
   .b.ico { padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; -webkit-touch-callout: none; }
-  .b.ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  .b.ico svg { width: 25px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
   #shufopt label { display: flex; align-items: center; gap: 12px; min-height: 44px; font: 700 12px Helvetica, Arial, sans-serif; letter-spacing: .12em; }
   #shufopt input[type=checkbox] { width: 26px; height: 26px; margin: 0; accent-color: var(--text); }
   #bShuffle { -webkit-touch-callout: none; }
@@ -85,14 +86,15 @@
   body:not(.phone) .pho { display: none !important; }
   body.phone .lg { display: none; }
   body.phone .top { padding: 8px 14px; }
-  body.phone .bar { padding: 8px 14px 4px; gap: 5px; }
-  body.phone .bar .b { padding: 0 9px; letter-spacing: .12em; }
+  body.phone .bar { padding: 8px 14px 4px; gap: 5px; flex-wrap: nowrap; }
+  body.phone .bar .b { padding: 0 4px; letter-spacing: .12em; flex: 1 1 auto; min-width: 0; }
+  body.phone .bar .b.ico { flex: 1 1 48px; min-width: 44px; padding: 0 4px; }
   body.phone #status { padding: 2px 14px 6px; }
 </style>
 </head>
 <body data-theme="dark">
 <div id="app">
-  <div class="top"><div class="title">PHOTO GRID</div><button class="b" data-cmd="theme">THEME</button></div>
+  <div class="top"><div class="title">PHOTO GRID</div><button class="b tbtn" data-cmd="theme" id="bTheme" aria-label="Theme">&#9675;</button></div>
   <div class="bar" id="bar">
     <span class="pad-only lbl">COLUMNS</span>
     <span class="pad-only step"><button data-cmd="cols-">-</button><i class="colsVal">2</i><button data-cmd="cols+">+</button></span>
@@ -103,8 +105,8 @@
     <button class="b pad-only" data-cmd="full">FULL SCREEN</button>
     <button class="b pad-only" data-cmd="fit">FIT GRID</button>
     <button class="b pad-only" data-cmd="grid" id="bGrid">GRID: ON</button>
-    <button class="b pri" data-cmd="export">EXPORT<span class="lg" id="expLbl">&nbsp;JPG</span></button>
-    <button class="b ico" data-cmd="shareq" id="bShare" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10H6.5v10.5h11V10H16"/><path d="M12 15.5V3.5"/><path d="M8.2 7.2L12 3.5l3.8 3.7"/></svg></button>
+    <button class="b" data-cmd="export">EXPORT<span class="lg" id="expLbl">&nbsp;JPG</span></button>
+    <button class="b ico" data-cmd="shareq" id="bShare" aria-label="Share"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M9 9.5H5.5v11.5h17V9.5H19"/><path d="M14 15V3"/><path d="M9.6 7.4L14 3l4.4 4.4"/></svg></button>
     <button class="b pad-only" data-cmd="clear" id="bClear">CLEAR</button>
     <button class="b pho" data-cmd="more">MORE</button>
   </div>
@@ -885,6 +887,7 @@ function setTheme(t) {
   var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'dark' ? '#1A1A1A' : '#E8E5DF');
   try { localStorage.setItem('pg-theme', t); } catch (e) { /* ignore */ }
   if ($('bgsw')) syncBgUi();
+  $('bTheme').innerHTML = t === 'dark' ? '&#9675;' : '&#9789;';     /* same marks as FutureLog: moon in light, ring in dark */
   invalidate();
 }
 function syncUi() {
